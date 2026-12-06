@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-NRO_PATH="dist/sd/switch/KaiLocale/KaiLocale.nro"
+NRO_PATH="dist/sd/switch/kailocale/kailocale.nro"
 ELF_PATH="build/KaiLocale.elf"
 MAP_PATH="build/KaiLocale.map"
 RELEASE_DIR="dist/release"
@@ -19,10 +19,10 @@ DEBUG_ELF_NAME="KaiLocale-v${VERSION}.elf"
 rm -rf "$RELEASE_DIR" "$DEBUG_DIR"
 mkdir -p "$RELEASE_DIR" "$DEBUG_DIR"
 
-cp -f "$NRO_PATH" "$RELEASE_DIR/KaiLocale.nro"
+cp -f "$NRO_PATH" "$RELEASE_DIR/kailocale.nro"
 cp -f "$ELF_PATH" "$DEBUG_DIR/$DEBUG_ELF_NAME"
 
-python3 - "$RELEASE_DIR/KaiLocale.nro" "$RELEASE_DIR/$SD_ZIP_NAME" "$DEBUG_DIR/$DEBUG_ELF_NAME" "$RELEASE_DIR/BUILDINFO.json" "$VERSION" << 'PY'
+python3 - "$RELEASE_DIR/kailocale.nro" "$RELEASE_DIR/$SD_ZIP_NAME" "$DEBUG_DIR/$DEBUG_ELF_NAME" "$RELEASE_DIR/BUILDINFO.json" "$VERSION" << 'PY'
 import datetime
 import hashlib
 import json
@@ -56,12 +56,12 @@ if os.path.isdir(".git"):
 dt = datetime.datetime.fromtimestamp(commit_ts, tz=datetime.timezone.utc)
 zip_dt = (max(1980, dt.year), dt.month, dt.day, dt.hour, dt.minute, dt.second)
 
-# Package canonical SD archive containing strictly switch/KaiLocale/KaiLocale.nro
+# Package canonical SD archive containing strictly switch/kailocale/kailocale.nro
 with open(nro_path, "rb") as f:
     nro_bytes = f.read()
 
 with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
-    zi = zipfile.ZipInfo("switch/KaiLocale/KaiLocale.nro", date_time=zip_dt)
+    zi = zipfile.ZipInfo("switch/kailocale/kailocale.nro", date_time=zip_dt)
     zi.create_system = 3  # Unix
     zi.external_attr = 0o644 << 16
     zi.compress_type = zipfile.ZIP_DEFLATED
@@ -70,8 +70,8 @@ with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compressle
 # Verify archive structure and byte equality
 with zipfile.ZipFile(zip_path, "r") as zf:
     names = zf.namelist()
-    assert names == ["switch/KaiLocale/KaiLocale.nro"], f"Unexpected SD zip layout: {names}"
-    assert zf.read("switch/KaiLocale/KaiLocale.nro") == nro_bytes, "SD zip NRO payload mismatch"
+    assert names == ["switch/kailocale/kailocale.nro"], f"Unexpected SD zip layout: {names}"
+    assert zf.read("switch/kailocale/kailocale.nro") == nro_bytes, "SD zip NRO payload mismatch"
 
 with open("UPSTREAM.json", "r", encoding="utf-8") as f:
     upstream = json.load(f)
@@ -112,14 +112,14 @@ buildinfo = {
     "sdk_packages": sdk_packages,
     "portlib_packages": portlibs,
     "artifacts": {
-        "KaiLocale.nro": {
+        "kailocale.nro": {
             "size_bytes": os.path.getsize(nro_path),
             "sha256": sha256_file(nro_path),
         },
         os.path.basename(zip_path): {
             "size_bytes": os.path.getsize(zip_path),
             "sha256": sha256_file(zip_path),
-            "entries": ["switch/KaiLocale/KaiLocale.nro"],
+            "entries": ["switch/kailocale/kailocale.nro"],
         },
     },
     "debug_symbols": {
@@ -141,10 +141,10 @@ PY
 (
     cd "$RELEASE_DIR"
     if command -v sha256sum >/dev/null 2>&1; then
-        sha256sum BUILDINFO.json "$SD_ZIP_NAME" KaiLocale.nro > SHA256SUMS
+        sha256sum BUILDINFO.json "$SD_ZIP_NAME" kailocale.nro > SHA256SUMS
         sha256sum -c SHA256SUMS
     else
-        shasum -a 256 BUILDINFO.json "$SD_ZIP_NAME" KaiLocale.nro > SHA256SUMS
+        shasum -a 256 BUILDINFO.json "$SD_ZIP_NAME" kailocale.nro > SHA256SUMS
         shasum -a 256 -c SHA256SUMS
     fi
 )

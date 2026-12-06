@@ -8,8 +8,9 @@ ICON		:=	assets/icon.jpg
 
 BUILD		:=	build
 HOST_BUILD	:=	build-host
-DIST_DIR	:=	dist/sd/switch/$(TARGET)
-DIST_NRO	:=	$(DIST_DIR)/$(TARGET).nro
+FS_TARGET	:=	kailocale
+DIST_DIR	:=	dist/sd/switch/$(FS_TARGET)
+DIST_NRO	:=	$(DIST_DIR)/$(FS_TARGET).nro
 DOCKER_IMAGE	:=	kailocale-toolchain:20261123
 
 HOST_CXX	?=	c++

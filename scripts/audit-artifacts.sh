@@ -4,7 +4,7 @@ set -euo pipefail
 ROOT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "$ROOT_DIR"
 
-NRO_PATH="dist/sd/switch/KaiLocale/KaiLocale.nro"
+NRO_PATH="dist/sd/switch/kailocale/kailocale.nro"
 ELF_PATH="build/KaiLocale.elf"
 MAP_PATH="build/KaiLocale.map"
 

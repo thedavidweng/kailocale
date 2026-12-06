@@ -31,6 +31,12 @@ Fill out all fields without personal identifiers, serial numbers, MAC addresses,
 
 ---
 
+## Installation Layout Note
+
+The hardware acceptance results below were recorded for the originally released PascalCase path (`sdmc:/switch/KaiLocale/KaiLocale.nro`). The canonical package layout for new builds is now `sdmc:/switch/kailocale/kailocale.nro`; existing PascalCase installations remain valid. A hardware check that the lowercase package produces exactly one `hbmenu` entry is still pending.
+
+---
+
 ## Gate G1 — Input, UI, and Lifecycle (Read-Only)
 
 | # | Acceptance Criterion | Status (`pass` / `fail` / `blocked` / `not tested`) | Notes / Sanitized Evidence |
