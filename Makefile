@@ -64,6 +64,7 @@ switch2:
 ifeq ($(strip $(DEVKITPRO)),)
 	$(error "DEVKITPRO is not set. Run 'make docker-build' on host or build inside the toolchain container.")
 endif
+	@rm -rf dist/sd
 	@mkdir -p $(BUILD) $(DIST_DIR)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
 	@cp -f $(BUILD)/$(TARGET).nro $(DIST_NRO)
