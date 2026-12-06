@@ -16,7 +16,7 @@ The project is still experimental. KaiLocale works completely offline, installs 
 
 ## Features
 
-- **Single `hbmenu` entry:** Installs as one standalone Switch 2 NRO (`switch/KaiLocale/KaiLocale.nro`).
+- **Single `hbmenu` entry:** Installs as one standalone Switch 2 NRO (`switch/kailocale/kailocale.nro`).
 - **Runtime language discovery:** Reads supported Horizon OS BCP-47 tags directly via `libounce` (`set` / `set:sys`) while excluding Switch 1 legacy read-only compat tags (`zh-CN`, `zh-TW`).
 - **Localized interface & native scripts:** Adapts UI copy across all supported Horizon OS languages and renders Latin, Cyrillic, Japanese, Korean, Simplified Chinese, Traditional Chinese, and Thai autonyms via `pl:u` shared system fonts and bundled OFL-1.1 Noto fallbacks.
 - **Safe confirmation & readback:** Read-only while browsing, no-op when selecting the active language, and verifies applied changes via `setGetLanguageCode()` readback.
@@ -27,11 +27,12 @@ The project is still experimental. KaiLocale works completely offline, installs 
 
 ## Installation
 
-1. Download `KaiLocale-v0.1.1-sd.zip` (or `KaiLocale.nro`) and `SHA256SUMS` from the [latest release](https://github.com/thedavidweng/kailocale/releases), and optionally verify with `sha256sum -c SHA256SUMS`.
-2. Extract the archive to the root of your SD card—or copy `KaiLocale.nro` directly—so it sits at `sdmc:/switch/KaiLocale/KaiLocale.nro`.
-3. Start kaiHEN, open `hbmenu`, and launch KaiLocale.
+1. Download the latest SD archive or standalone NRO and `SHA256SUMS` from the [latest release](https://github.com/thedavidweng/kailocale/releases), and optionally verify with `sha256sum -c SHA256SUMS`.
+2. Extract the archive to the root of your SD card. New archives install the canonical lowercase layout at `sdmc:/switch/kailocale/kailocale.nro`; published `v0.1.1` archives still extract the legacy PascalCase layout at `sdmc:/switch/KaiLocale/KaiLocale.nro`, which remains valid.
+3. If copying a standalone NRO instead, place it at `sdmc:/switch/kailocale/kailocale.nro` regardless of the downloaded asset's filename.
+4. Start kaiHEN, open `hbmenu`, and launch KaiLocale.
 
-To uninstall, delete `sdmc:/switch/KaiLocale/` from your SD card.
+Keep only one installed copy so KaiLocale appears as one `hbmenu` entry; KaiLocale does not migrate or remove older copies automatically. To uninstall, delete `sdmc:/switch/kailocale/` and any legacy `sdmc:/switch/KaiLocale/` copy from your SD card.
 
 ## Controls & Behavior
 

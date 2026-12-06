@@ -4,7 +4,7 @@ A native system language switcher for Nintendo Switch 2 (`kaiHEN`).
 
 ## Scope
 
-- Single standalone native Switch 2 NRO (`switch/KaiLocale/KaiLocale.nro`).
+- Single standalone native Switch 2 NRO (`switch/kailocale/kailocale.nro`).
 - Controller-first system language inspection and explicitly user-confirmed
   language switching via documented `libounce` (`set`, `set:sys`, `pl`, `pad`,
   `applet`, `framebuffer`) interfaces.
@@ -27,7 +27,7 @@ make switch2 && ./scripts/audit-artifacts.sh
 ```
 
 Outputs:
-- `dist/sd/switch/KaiLocale/KaiLocale.nro` — stripped Release Switch 2 NRO in canonical SD layout.
+- `dist/sd/switch/kailocale/kailocale.nro` — stripped Release Switch 2 NRO in canonical SD layout.
 - `build/KaiLocale.elf` — matching unstripped ELF debug symbols.
 - `build/KaiLocale.map` — linker map verifying Switch 2 `libounce` linkage.
 

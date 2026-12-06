@@ -8,8 +8,9 @@ ICON		:=	assets/icon.jpg
 
 BUILD		:=	build
 HOST_BUILD	:=	build-host
-DIST_DIR	:=	dist/sd/switch/$(TARGET)
-DIST_NRO	:=	$(DIST_DIR)/$(TARGET).nro
+FS_TARGET	:=	kailocale
+DIST_DIR	:=	dist/sd/switch/$(FS_TARGET)
+DIST_NRO	:=	$(DIST_DIR)/$(FS_TARGET).nro
 DOCKER_IMAGE	:=	kailocale-toolchain:20261123
 
 HOST_CXX	?=	c++
@@ -63,8 +64,10 @@ switch2:
 ifeq ($(strip $(DEVKITPRO)),)
 	$(error "DEVKITPRO is not set. Run 'make docker-build' on host or build inside the toolchain container.")
 endif
-	@mkdir -p $(BUILD) $(DIST_DIR)
+	@mkdir -p $(BUILD)
 	@$(MAKE) --no-print-directory -C $(BUILD) -f $(CURDIR)/Makefile
+	@rm -rf dist/sd
+	@mkdir -p $(DIST_DIR)
 	@cp -f $(BUILD)/$(TARGET).nro $(DIST_NRO)
 	@echo "staged ... $(DIST_NRO)"
 
