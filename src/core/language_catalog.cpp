@@ -1,7 +1,7 @@
 #include "kailocale/language_catalog.hpp"
 
 #include <cstdio>
-#include <unordered_set>
+#include <utility>
 
 namespace kailocale {
 
@@ -37,6 +37,24 @@ constexpr KnownLanguageSpec kKnownLanguages[] = {
     {pack_language_code("zh-TW"), "zh-TW", "\xE7\xB9\x81\xE9\xAB\x94\xE4\xB8\xAD\xE6\x96\x87 (zh-TW)"},
 };
 
+constexpr bool is_valid_language_code(LanguageCode code) {
+    if (code == 0) {
+        return false;
+    }
+    bool seen_nul = false;
+    for (unsigned i = 0; i < 8; ++i) {
+        const auto byte = static_cast<unsigned char>((code >> (i * 8u)) & 0xFFu);
+        if (byte == 0) {
+            seen_nul = true;
+            continue;
+        }
+        if (seen_nul || byte < 0x21 || byte > 0x7E) {
+            return false;
+        }
+    }
+    return true;
+}
+
 bool is_legacy_compatibility_tag(LanguageCode code) {
     return code == pack_language_code("zh-CN") || code == pack_language_code("zh-TW");
 }
@@ -53,8 +71,8 @@ LanguageEntry make_language_entry(LanguageCode code, bool system_supported, bool
     }
     return LanguageEntry{
         code,
-        meta.tag,
-        meta.native_name,
+        std::move(meta.tag),
+        std::move(meta.native_name),
         meta.known,
         system_supported,
         is_active,
@@ -83,15 +101,15 @@ std::string format_language_tag(LanguageCode code) {
 }
 
 LanguageMetadata describe_language(LanguageCode code) {
-    const std::string tag = format_language_tag(code);
-    if (tag.empty()) {
-        return LanguageMetadata{"", "", false};
-    }
     for (const auto& spec : kKnownLanguages) {
         if (spec.code == code) {
             return LanguageMetadata{spec.tag, spec.native_name, true};
         }
     }
+    if (!is_valid_language_code(code)) {
+        return LanguageMetadata{"", "", false};
+    }
+    const std::string tag = format_language_tag(code);
     return LanguageMetadata{tag, tag, false};
 }
 
@@ -122,11 +140,10 @@ CatalogBuildResult build_language_catalog(LanguageService& service) {
         return result;
     }
 
-    std::unordered_set<LanguageCode> seen;
-    seen.reserve(available.codes.size());
+    result.entries.reserve(available.codes.size());
 
     for (const LanguageCode raw_code : available.codes) {
-        if (format_language_tag(raw_code).empty()) {
+        if (!is_valid_language_code(raw_code)) {
             continue;
         }
         // Switch 2 setGetAvailableLanguageCodes() includes Switch 1 legacy app-compat tags
@@ -134,7 +151,14 @@ CatalogBuildResult build_language_catalog(LanguageService& service) {
         if (is_legacy_compatibility_tag(raw_code)) {
             continue;
         }
-        if (!seen.insert(raw_code).second) {
+        bool duplicate = false;
+        for (const auto& entry : result.entries) {
+            if (entry.code == raw_code) {
+                duplicate = true;
+                break;
+            }
+        }
+        if (duplicate) {
             continue;
         }
         const bool is_active = (raw_code == current.code);

@@ -168,6 +168,16 @@ void test_localized_strings_cover_all_ui_languages_distinctly() {
     CHECK(sc.result_continue_button != tc.result_continue_button);
 }
 
+void test_localized_strings_references_are_stable_and_invalid_language_falls_back() {
+    const LocalizedStrings& first_en = localized_strings(UiLanguage::En);
+    const LocalizedStrings& first_ja = localized_strings(UiLanguage::Ja);
+    CHECK(&localized_strings(UiLanguage::En) == &first_en);
+    CHECK(&localized_strings(UiLanguage::Ja) == &first_ja);
+    CHECK(&first_en != &first_ja);
+    CHECK(&localized_strings(static_cast<UiLanguage>(99)) == &first_en);
+    CHECK(localized_strings(static_cast<UiLanguage>(99)).subtitle == first_en.subtitle);
+}
+
 void test_light_and_dark_themes_maintain_contrast_and_distinct_indicators() {
     const ThemePalette& dark = theme_for_system(SystemTheme::Dark);
     const ThemePalette& light = theme_for_system(SystemTheme::Light);
@@ -196,6 +206,7 @@ int main() {
     const TestCase cases[] = {
         {"ui_language_selection_and_english_fallback", test_ui_language_selection_and_english_fallback},
         {"localized_strings_cover_all_ui_languages_distinctly", test_localized_strings_cover_all_ui_languages_distinctly},
+        {"localized_strings_references_are_stable_and_invalid_language_falls_back", test_localized_strings_references_are_stable_and_invalid_language_falls_back},
         {"light_and_dark_themes_maintain_contrast_and_distinct_indicators", test_light_and_dark_themes_maintain_contrast_and_distinct_indicators},
     };
 

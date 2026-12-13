@@ -1,7 +1,6 @@
 #include "kailocale/app_shell.hpp"
 
-#include <string>
-#include <vector>
+#include <array>
 
 #include "kailocale/language_picker.hpp"
 
@@ -11,11 +10,13 @@ namespace {
 
 struct ScopedTeardowns {
     PlatformServices& platform;
-    std::vector<void (PlatformServices::*)()> steps;
+    std::array<void (PlatformServices::*)(), 6> steps{};
+    std::size_t count = 0;
 
     ~ScopedTeardowns() {
-        for (auto it = steps.rbegin(); it != steps.rend(); ++it) {
-            (platform.*(*it))();
+        while (count > 0) {
+            --count;
+            (platform.*(steps[count]))();
         }
     }
 };
@@ -31,6 +32,16 @@ struct LoopResult {
     std::uint32_t error_code = 0;
 };
 
+ServiceResult try_handle_resize(PlatformServices& platform, const InputSnapshot& snap, bool& resized) {
+    resized = false;
+    if (!snap.resolution_changed) {
+        return ServiceResult::success();
+    }
+    const ServiceResult result = platform.resize_display();
+    resized = result.ok;
+    return result;
+}
+
 LoopResult wait_for_error_exit(PlatformServices& platform, const ShellView& view) {
     platform.render_status(view);
     bool prev_plus = false;
@@ -44,11 +55,12 @@ LoopResult wait_for_error_exit(PlatformServices& platform, const ShellView& view
         if (plus_down) {
             return {LoopExit::UserPlus, 0};
         }
-        if (snap.resolution_changed) {
-            const ServiceResult resize_res = platform.resize_display();
-            if (!resize_res.ok) {
-                return {LoopExit::ResizeFailed, resize_res.code};
-            }
+        bool resized = false;
+        const ServiceResult resize_res = try_handle_resize(platform, snap, resized);
+        if (!resize_res.ok) {
+            return {LoopExit::ResizeFailed, resize_res.code};
+        }
+        if (resized) {
             platform.render_status(view);
         }
     }
@@ -65,12 +77,9 @@ LoopResult run_picker_loop(PlatformServices& platform, LanguageService& language
         }
 
         bool resized = false;
-        if (snap.resolution_changed) {
-            const ServiceResult resize_res = platform.resize_display();
-            if (!resize_res.ok) {
-                return {LoopExit::ResizeFailed, resize_res.code};
-            }
-            resized = true;
+        const ServiceResult resize_res = try_handle_resize(platform, snap, resized);
+        if (!resize_res.ok) {
+            return {LoopExit::ResizeFailed, resize_res.code};
         }
 
         const PickerInput input = PickerInput::from_snapshot(
@@ -92,21 +101,22 @@ AppShell::AppShell(PlatformServices& platform, LanguageService& language_service
     : platform_(platform), language_service_(language_service) {}
 
 ShellOutcome AppShell::run() {
-    ScopedTeardowns teardowns{platform_, {}};
+    ScopedTeardowns teardowns{platform_, {}, 0};
 
     struct InitStep {
         const char* name;
         ServiceResult (PlatformServices::*init)();
         void (PlatformServices::*exit)();
+        bool marks_display_ready;
     };
 
     const InitStep steps[] = {
-        {"exit_lock", &PlatformServices::init_exit_lock, &PlatformServices::exit_exit_lock},
-        {"display", &PlatformServices::init_display, &PlatformServices::exit_display},
-        {"input", &PlatformServices::init_input, &PlatformServices::exit_input},
-        {"set", &PlatformServices::init_set, &PlatformServices::exit_set},
-        {"set:sys", &PlatformServices::init_setsys, &PlatformServices::exit_setsys},
-        {"shared_font", &PlatformServices::init_shared_font, &PlatformServices::exit_shared_font},
+        {"exit_lock", &PlatformServices::init_exit_lock, &PlatformServices::exit_exit_lock, false},
+        {"display", &PlatformServices::init_display, &PlatformServices::exit_display, true},
+        {"input", &PlatformServices::init_input, &PlatformServices::exit_input, false},
+        {"set", &PlatformServices::init_set, &PlatformServices::exit_set, false},
+        {"set:sys", &PlatformServices::init_setsys, &PlatformServices::exit_setsys, false},
+        {"shared_font", &PlatformServices::init_shared_font, &PlatformServices::exit_shared_font, false},
     };
 
     bool display_ready = false;
@@ -122,8 +132,8 @@ ShellOutcome AppShell::run() {
             }
             return ShellOutcome{ExitReason::InitFailed, step.name, res.code};
         }
-        teardowns.steps.push_back(step.exit);
-        if (std::string(step.name) == "display") {
+        teardowns.steps[teardowns.count++] = step.exit;
+        if (step.marks_display_ready) {
             display_ready = true;
         }
     }
