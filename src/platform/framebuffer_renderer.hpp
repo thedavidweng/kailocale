@@ -1,6 +1,5 @@
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <string>
 #include <string_view>
@@ -8,21 +7,14 @@
 
 #include <ft2build.h>
 #include FT_FREETYPE_H
-#include <hb.h>
-#include <hb-ft.h>
 
 #include "kailocale/language_picker.hpp"
 #include "kailocale/platform_services.hpp"
 #include "kailocale/text_runs.hpp"
+#include "surface_draw.hpp"
+#include "text_engine.hpp"
 
 namespace kailocale {
-
-struct RenderSurface {
-    std::uint8_t* buffer = nullptr;
-    std::uint32_t stride = 0;
-    std::uint32_t width = 0;
-    std::uint32_t height = 0;
-};
 
 /// Renders KaiLocale shell errors and Horizon-styled picker screens into a Switch 2 linear RGBA8 Framebuffer using FreeType + HarfBuzz.
 class FramebufferRenderer {
@@ -37,14 +29,6 @@ public:
     void render_picker_view(std::uint8_t* buffer, std::uint32_t stride, const PickerView& view) const;
 
 private:
-    struct ShapedGlyph {
-        FT_Face face = nullptr;
-        std::uint32_t glyph_index = 0;
-        int x_advance = 0;
-        int x_offset = 0;
-        int y_offset = 0;
-    };
-
     struct DialogItem {
         enum class Kind { Icon, Title, Language, Note, Gap };
         Kind kind = Kind::Gap;
@@ -55,32 +39,6 @@ private:
         int gap = 0;
     };
 
-    static bool has_glyph_cb(void* ctx, FontSlot slot, std::uint32_t codepoint);
-    bool has_any_face() const;
-    std::vector<ShapedGlyph> shape_text(std::string_view text,
-                                        int pixel_size,
-                                        ScriptPreference pref) const;
-    int measure_text_width(std::string_view text, int pixel_size, ScriptPreference pref) const;
-    void draw_text(const RenderSurface& surface,
-                   int x,
-                   int baseline_y,
-                   int pixel_size,
-                   std::string_view text,
-                   ScriptPreference pref,
-                   RgbaColor color,
-                   int max_width = 0) const;
-    void draw_text_centered(const RenderSurface& surface,
-                            int center_x,
-                            int baseline_y,
-                            int pixel_size,
-                            std::string_view text,
-                            ScriptPreference pref,
-                            RgbaColor color,
-                            int max_width) const;
-    std::vector<std::string> wrap_text(std::string_view text,
-                                       int pixel_size,
-                                       ScriptPreference pref,
-                                       int max_width) const;
     void draw_status_icon(const RenderSurface& surface,
                           int cx,
                           int cy,
@@ -118,6 +76,11 @@ private:
                             const ThemePalette& pal) const;
 
     void render_header(const RenderSurface& surface, const PickerView& view) const;
+    void render_app_header(const RenderSurface& surface,
+                           std::string_view app_name,
+                           std::string_view app_version,
+                           const ThemePalette& pal,
+                           int rule_y) const;
     void render_sidebar(const RenderSurface& surface, const PickerView& view, ScriptPreference ui_pref) const;
     void render_error_screen(const RenderSurface& surface, const PickerView& view, ScriptPreference ui_pref) const;
     void render_list_view(const RenderSurface& surface, const PickerView& view, ScriptPreference ui_pref) const;
@@ -128,8 +91,7 @@ private:
 
     std::uint32_t width_ = 1920;
     std::uint32_t height_ = 1080;
-    std::array<FT_Face, 8> faces_{};
-    std::array<hb_font_t*, 8> hb_fonts_{};
+    mutable TextEngine text_engine_;
 };
 
 } // namespace kailocale
