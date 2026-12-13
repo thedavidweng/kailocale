@@ -95,12 +95,15 @@ PickerLayout compute_picker_layout(std::uint32_t width,
 }
 
 std::optional<std::size_t> hit_test_row(const PickerLayout& layout, int px, int py) {
-    for (std::size_t i = 0; i < layout.row_rects.size(); ++i) {
-        if (layout.row_rects[i].contains(px, py)) {
-            return layout.scroll_offset + i;
-        }
+    if (layout.row_pitch <= 0 || layout.row_rects.empty() || !layout.list_area.contains(px, py)) {
+        return std::nullopt;
     }
-    return std::nullopt;
+    const std::size_t visible_index =
+        static_cast<std::size_t>((py - layout.list_area.y) / layout.row_pitch);
+    if (visible_index >= layout.row_rects.size()) {
+        return std::nullopt;
+    }
+    return layout.scroll_offset + visible_index;
 }
 
 } // namespace kailocale

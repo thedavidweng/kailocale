@@ -12,6 +12,8 @@
 #include "kailocale/platform_services.hpp"
 #include "kailocale/theme.hpp"
 
+#include "../../src/core/picker_input_helpers.hpp"
+
 namespace kailocale {
 
 enum class PickerScreen {
@@ -111,9 +113,6 @@ public:
     const PickerView& view() const { return view_; }
 
 private:
-    static constexpr int kRepeatDelayFrames = 20;
-    static constexpr int kRepeatIntervalFrames = 8;
-
     void refresh_layout();
     void ensure_focused_visible();
     void clear_transient_banner();
@@ -125,31 +124,20 @@ private:
     void dismiss_result(const PickerInput& input);
     void cancel_dialog();
     void reset_inputs_on_transition(const PickerInput& input);
+    void sync_banner_for_active_state();
+    bool handle_controller_action(const PickerInput& input,
+                                  const ControllerEdges& edges,
+                                  PickerStepResult& out);
+    void handle_touch_tap(const PickerInput& input,
+                          int tap_x,
+                          int tap_y,
+                          PickerStepResult& out);
 
     LanguageService& service_;
     PickerView view_{};
 
-    bool prev_a_held_ = false;
-    bool prev_b_held_ = false;
-    bool prev_plus_held_ = false;
-
-    bool latch_a_ = false;
-    bool latch_b_ = false;
-    bool latch_plus_ = false;
-    bool latch_nav_ = false;
-
-    int nav_dir_ = 0;
-    int nav_timer_ = 0;
-
-    bool touch_in_progress_ = false;
-    bool touch_is_tap_ = false;
-    bool touch_suppressed_ = false;
-    bool touch_started_in_list_ = false;
-    std::int32_t touch_start_x_ = 0;
-    std::int32_t touch_start_y_ = 0;
-    std::int32_t touch_last_x_ = 0;
-    std::int32_t touch_last_y_ = 0;
-    std::size_t touch_drag_start_scroll_ = 0;
+    ControllerInputState controller_input_;
+    TouchGestureState touch_input_;
 };
 
 } // namespace kailocale
