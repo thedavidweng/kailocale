@@ -29,7 +29,14 @@ using kailocale::SystemTheme;
 using kailocale::UiLanguage;
 using kailocale::compute_picker_layout;
 using kailocale::hit_test_row;
+using kailocale::is_valid_packed_code;
 using kailocale::pack_language_code;
+
+static_assert(is_valid_packed_code(kailocale::pack_language_code("en-US")));
+static_assert(is_valid_packed_code(kailocale::pack_language_code("12345678")));
+static_assert(!is_valid_packed_code(0ULL));
+static_assert(!is_valid_packed_code(0x0000000000650000ULL));
+static_assert(!is_valid_packed_code(0x0000000000000001ULL));
 
 class FakeLanguageService final : public LanguageService {
 public:
@@ -155,6 +162,96 @@ std::vector<LanguageCode> eighteen_horizon_codes() {
         pack_language_code("pl"),
         pack_language_code("th"),
     };
+}
+
+void test_hit_test_row_arithmetic_handles_boundaries_scroll_and_partial_tail() {
+    const PickerLayout scrolled = compute_picker_layout(1920, 1080, 18, 4);
+    CHECK(!scrolled.row_rects.empty());
+
+    const auto first = hit_test_row(scrolled, scrolled.list_area.x, scrolled.list_area.y);
+    CHECK(first.has_value());
+    CHECK(*first == 4u);
+    CHECK(!hit_test_row(scrolled, scrolled.list_area.x - 1, scrolled.list_area.y).has_value());
+    CHECK(!hit_test_row(scrolled,
+                        scrolled.list_area.x + scrolled.list_area.w,
+                        scrolled.list_area.y).has_value());
+
+    const std::size_t last_visible = scrolled.row_rects.size() - 1;
+    const Rect last_rect = scrolled.row_rects[last_visible];
+    const auto last = hit_test_row(scrolled,
+                                   last_rect.x + last_rect.w - 1,
+                                   last_rect.y + last_rect.h - 1);
+    CHECK(last.has_value());
+    CHECK(*last == scrolled.scroll_offset + last_visible);
+    CHECK(!hit_test_row(scrolled,
+                        scrolled.list_area.x,
+                        scrolled.list_area.y + scrolled.list_area.h).has_value());
+
+    const PickerLayout short_list = compute_picker_layout(1920, 1080, 3, 0);
+    CHECK(short_list.row_rects.size() == 3u);
+    const int tail_y = short_list.list_area.y + static_cast<int>(short_list.row_rects.size()) *
+                       short_list.row_pitch + 1;
+    CHECK(short_list.list_area.contains(short_list.list_area.x, tail_y));
+    CHECK(!hit_test_row(short_list, short_list.list_area.x, tail_y).has_value());
+
+    const PickerLayout empty;
+    CHECK(!hit_test_row(empty, 0, 0).has_value());
+}
+
+void test_simultaneous_opposite_navigation_cancels_without_latching_or_moving() {
+    FakeLanguageService svc;
+    svc.current_result = {ServiceResult::success(), pack_language_code("en-US")};
+    svc.available_result = {ServiceResult::success(), eighteen_horizon_codes()};
+    LanguagePicker picker(svc, 1920, 1080);
+    CHECK(picker.view().focused_index == 1u);
+
+    PickerInput both;
+    both.nav_up_held = true;
+    both.nav_down_held = true;
+    CHECK(!picker.step(both).dirty);
+    CHECK(picker.view().focused_index == 1u);
+    CHECK(!picker.step(both).dirty);
+    CHECK(picker.view().focused_index == 1u);
+
+    PickerInput idle;
+    picker.step(idle);
+    PickerInput down;
+    down.nav_down_held = true;
+    CHECK(picker.step(down).dirty);
+    CHECK(picker.view().focused_index == 2u);
+}
+
+void test_touch_drag_starting_in_dialog_does_not_scroll_underlying_list() {
+    FakeLanguageService svc;
+    svc.current_result = {ServiceResult::success(), pack_language_code("en-US")};
+    svc.available_result = {ServiceResult::success(), eighteen_horizon_codes()};
+    LanguagePicker picker(svc, 1920, 1080);
+
+    PickerInput down;
+    down.nav_down_held = true;
+    PickerInput idle;
+    PickerInput a;
+    a.a_held = true;
+    picker.step(down);
+    picker.step(idle);
+    picker.step(a);
+    picker.step(idle);
+    CHECK(picker.view().screen == PickerScreen::ConfirmDialog);
+    CHECK(picker.view().focused_index == 2u);
+    const std::size_t initial_scroll = picker.view().scroll_offset;
+
+    const int drag_x = picker.view().layout.list_area.x + 32;
+    const int drag_y = picker.view().layout.list_area.y + 256;
+    PickerInput touch0;
+    touch0.touch = {true, drag_x, drag_y};
+    picker.step(touch0);
+    PickerInput touch1;
+    touch1.touch = {true, drag_x, drag_y - picker.view().layout.row_pitch * 4};
+    CHECK(!picker.step(touch1).dirty);
+    CHECK(picker.view().scroll_offset == initial_scroll);
+    CHECK(!picker.step(idle).dirty);
+    CHECK(picker.view().screen == PickerScreen::ConfirmDialog);
+    CHECK(picker.view().dialog_target_index == 2u);
 }
 
 void test_controller_navigation_repeat_and_scrolling_keep_applied_code_separate() {
@@ -943,6 +1040,9 @@ int main() {
     const TestCase cases[] = {
         {"layout_scales_cleanly_across_1080p_1440p_4k_with_comfortable_hit_targets", test_layout_scales_cleanly_across_1080p_1440p_4k_with_comfortable_hit_targets},
         {"picker_initializes_focus_on_active_language_and_handles_absent_or_error", test_picker_initializes_focus_on_active_language_and_handles_absent_or_error},
+        {"hit_test_row_arithmetic_handles_boundaries_scroll_and_partial_tail", test_hit_test_row_arithmetic_handles_boundaries_scroll_and_partial_tail},
+        {"simultaneous_opposite_navigation_cancels_without_latching_or_moving", test_simultaneous_opposite_navigation_cancels_without_latching_or_moving},
+        {"touch_drag_starting_in_dialog_does_not_scroll_underlying_list", test_touch_drag_starting_in_dialog_does_not_scroll_underlying_list},
         {"controller_navigation_repeat_and_scrolling_keep_applied_code_separate", test_controller_navigation_repeat_and_scrolling_keep_applied_code_separate},
         {"dialog_confirm_cancel_active_noop_and_held_button_guards", test_dialog_confirm_cancel_active_noop_and_held_button_guards},
         {"plus_exits_cleanly_from_list_dialog_and_error", test_plus_exits_cleanly_from_list_dialog_and_error},

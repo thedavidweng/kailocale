@@ -1,14 +1,11 @@
 #include "kailocale/language_picker.hpp"
 
-#include <algorithm>
-#include <cstdlib>
-
 namespace kailocale {
 
 namespace {
 
 bool is_supported_target(const LanguageEntry& entry) {
-    return entry.system_supported && entry.code != 0 && !format_language_tag(entry.code).empty();
+    return entry.system_supported && is_valid_packed_code(entry.code);
 }
 
 } // namespace
@@ -49,11 +46,7 @@ LanguagePicker::LanguagePicker(LanguageService& service,
         }
     }
 
-    if (view_.active_missing_from_supported) {
-        view_.banner_kind = BannerKind::Warning;
-        view_.banner_text = view_.strings.unsupported_active_warning;
-    }
-
+    sync_banner_for_active_state();
     ensure_focused_visible();
 }
 
@@ -65,26 +58,38 @@ void LanguagePicker::refresh_layout() {
 }
 
 void LanguagePicker::ensure_focused_visible() {
-    refresh_layout();
-    if (!view_.entries.empty() && view_.layout.visible_rows > 0) {
-        if (view_.focused_index < view_.scroll_offset) {
-            view_.scroll_offset = view_.focused_index;
-        } else if (view_.focused_index >= view_.scroll_offset + view_.layout.visible_rows) {
-            view_.scroll_offset = view_.focused_index - view_.layout.visible_rows + 1;
-        }
+    if (view_.layout.visible_rows == 0) {
         refresh_layout();
+    }
+    if (view_.entries.empty() || view_.layout.visible_rows == 0) {
+        return;
+    }
+
+    std::size_t target_scroll = view_.scroll_offset;
+    if (view_.focused_index < target_scroll) {
+        target_scroll = view_.focused_index;
+    } else if (view_.focused_index >= target_scroll + view_.layout.visible_rows) {
+        target_scroll = view_.focused_index - view_.layout.visible_rows + 1;
+    }
+    if (target_scroll != view_.scroll_offset) {
+        view_.scroll_offset = target_scroll;
+        refresh_layout();
+    }
+}
+
+void LanguagePicker::sync_banner_for_active_state() {
+    if (view_.active_missing_from_supported) {
+        view_.banner_kind = BannerKind::Warning;
+        view_.banner_text = view_.strings.unsupported_active_warning;
+    } else {
+        view_.banner_kind = BannerKind::None;
+        view_.banner_text.clear();
     }
 }
 
 void LanguagePicker::clear_transient_banner() {
     if (view_.banner_kind == BannerKind::Info) {
-        if (view_.active_missing_from_supported) {
-            view_.banner_kind = BannerKind::Warning;
-            view_.banner_text = view_.strings.unsupported_active_warning;
-        } else {
-            view_.banner_kind = BannerKind::None;
-            view_.banner_text.clear();
-        }
+        sync_banner_for_active_state();
     }
 }
 
@@ -153,14 +158,7 @@ void LanguagePicker::apply_active_language_state(LanguageCode code) {
 
     const UiLanguage ui_lang = ui_language_from_code(code);
     view_.strings = localized_strings(ui_lang);
-
-    if (view_.active_missing_from_supported) {
-        view_.banner_kind = BannerKind::Warning;
-        view_.banner_text = view_.strings.unsupported_active_warning;
-    } else {
-        view_.banner_kind = BannerKind::None;
-        view_.banner_text.clear();
-    }
+    sync_banner_for_active_state();
 }
 
 void LanguagePicker::execute_pending_apply() {
@@ -198,7 +196,6 @@ void LanguagePicker::execute_pending_apply() {
         return;
     }
 
-    // ReadbackMismatch: update applied state if readback.code != 0, and always report expected vs actual.
     view_.apply_report.outcome = ApplyOutcome::ReadbackMismatch;
     if (readback.code != 0) {
         apply_active_language_state(readback.code);
@@ -227,26 +224,112 @@ void LanguagePicker::cancel_dialog() {
 }
 
 void LanguagePicker::reset_inputs_on_transition(const PickerInput& input) {
-    prev_a_held_ = input.a_held;
-    prev_b_held_ = input.b_held;
-    prev_plus_held_ = input.plus_held;
-    if (input.a_held) {
-        latch_a_ = true;
+    controller_input_.reset_on_transition(
+        input.a_held, input.b_held, input.plus_held, input.nav_up_held, input.nav_down_held);
+    touch_input_.reset_on_transition(input.touch.active);
+}
+
+bool LanguagePicker::handle_controller_action(const PickerInput& input,
+                                              const ControllerEdges& edges,
+                                              PickerStepResult& out) {
+    if (edges.plus) {
+        out.exit_requested = true;
+        return true;
     }
-    if (input.b_held) {
-        latch_b_ = true;
+
+    if (view_.screen == PickerScreen::Result && (edges.a || edges.b)) {
+        dismiss_result(input);
+        out.dirty = true;
+        return true;
     }
-    if (input.plus_held) {
-        latch_plus_ = true;
+
+    const bool nav_moved = controller_input_.step_nav_repeat(
+        view_.screen == PickerScreen::List,
+        input.nav_up_held,
+        input.nav_down_held,
+        [this](int direction) {
+            const std::size_t before = view_.focused_index;
+            move_focus(direction);
+            return view_.focused_index != before;
+        });
+    if (nav_moved) {
+        out.dirty = true;
     }
-    if (input.nav_up_held || input.nav_down_held) {
-        latch_nav_ = true;
+
+    if (view_.screen == PickerScreen::ConfirmDialog) {
+        if (edges.a) {
+            begin_apply_for_dialog_target();
+            reset_inputs_on_transition(input);
+            out.dirty = true;
+            return true;
+        }
+        if (edges.b) {
+            cancel_dialog();
+            reset_inputs_on_transition(input);
+            out.dirty = true;
+            return true;
+        }
+    } else if (view_.screen == PickerScreen::List && edges.a) {
+        if (open_dialog_for_focused()) {
+            out.dirty = true;
+        }
+        reset_inputs_on_transition(input);
+        return true;
     }
-    nav_dir_ = 0;
-    nav_timer_ = 0;
-    touch_in_progress_ = false;
-    touch_is_tap_ = false;
-    touch_suppressed_ = input.touch.active;
+
+    return false;
+}
+
+void LanguagePicker::handle_touch_tap(const PickerInput& input,
+                                      int tap_x,
+                                      int tap_y,
+                                      PickerStepResult& out) {
+    if (view_.layout.exit_button.contains(tap_x, tap_y) &&
+        (view_.screen == PickerScreen::List ||
+         view_.screen == PickerScreen::Result ||
+         view_.screen == PickerScreen::Error)) {
+        out.exit_requested = true;
+        return;
+    }
+
+    if (view_.screen == PickerScreen::Result) {
+        if (view_.layout.result_continue_button.contains(tap_x, tap_y)) {
+            dismiss_result(input);
+            out.dirty = true;
+        }
+        return;
+    }
+
+    if (view_.screen == PickerScreen::ConfirmDialog) {
+        if (view_.layout.dialog_confirm_button.contains(tap_x, tap_y)) {
+            begin_apply_for_dialog_target();
+            reset_inputs_on_transition(input);
+            out.dirty = true;
+        } else if (view_.layout.dialog_cancel_button.contains(tap_x, tap_y) ||
+                   !view_.layout.dialog_box.contains(tap_x, tap_y)) {
+            cancel_dialog();
+            out.dirty = true;
+        }
+        return;
+    }
+
+    if (view_.screen != PickerScreen::List) {
+        return;
+    }
+
+    const auto hit_row = hit_test_row(view_.layout, tap_x, tap_y);
+    if (hit_row.has_value() && *hit_row < view_.entries.size()) {
+        if (*hit_row != view_.focused_index) {
+            view_.focused_index = *hit_row;
+            clear_transient_banner();
+            ensure_focused_visible();
+            out.dirty = true;
+        } else if (open_dialog_for_focused()) {
+            out.dirty = true;
+        }
+    } else if (view_.layout.select_button.contains(tap_x, tap_y) && open_dialog_for_focused()) {
+        out.dirty = true;
+    }
 }
 
 PickerStepResult LanguagePicker::step(const PickerInput& input) {
@@ -266,18 +349,10 @@ PickerStepResult LanguagePicker::step(const PickerInput& input) {
         out.dirty = true;
     }
 
-    if (!input.a_held) {
-        latch_a_ = false;
-    }
-    if (!input.b_held) {
-        latch_b_ = false;
-    }
-    if (!input.plus_held) {
-        latch_plus_ = false;
-    }
-    if (!input.nav_up_held && !input.nav_down_held) {
-        latch_nav_ = false;
-    }
+    controller_input_.clear_released_latches(
+        input.a_held, input.b_held, input.plus_held, input.nav_up_held, input.nav_down_held);
+    const ControllerEdges edges = controller_input_.edges(input.a_held, input.b_held, input.plus_held);
+    controller_input_.capture(input.a_held, input.b_held, input.plus_held);
 
     if (view_.screen == PickerScreen::Applying) {
         reset_inputs_on_transition(input);
@@ -291,170 +366,19 @@ PickerStepResult LanguagePicker::step(const PickerInput& input) {
         return out;
     }
 
-    const bool a_down = input.a_held && !prev_a_held_ && !latch_a_;
-    const bool b_down = input.b_held && !prev_b_held_ && !latch_b_;
-    const bool plus_down = input.plus_held && !prev_plus_held_ && !latch_plus_;
-
-    prev_a_held_ = input.a_held;
-    prev_b_held_ = input.b_held;
-    prev_plus_held_ = input.plus_held;
-
-    if (plus_down) {
-        out.exit_requested = true;
+    if (handle_controller_action(input, edges, out)) {
         return out;
     }
 
-    if (view_.screen == PickerScreen::Result) {
-        if (a_down || b_down) {
-            dismiss_result(input);
-            out.dirty = true;
-            return out;
-        }
-    }
-
-    // Controlled navigation repeat strictly for vertical movement when list is active.
-    int desired_dir = 0;
-    if (view_.screen == PickerScreen::List && !latch_nav_) {
-        if (input.nav_up_held && !input.nav_down_held) {
-            desired_dir = -1;
-        } else if (input.nav_down_held && !input.nav_up_held) {
-            desired_dir = 1;
-        }
-    }
-
-    if (desired_dir == 0) {
-        nav_dir_ = 0;
-        nav_timer_ = 0;
-    } else if (desired_dir != nav_dir_) {
-        nav_dir_ = desired_dir;
-        nav_timer_ = -kRepeatDelayFrames;
-        const std::size_t before = view_.focused_index;
-        move_focus(nav_dir_);
-        if (view_.focused_index != before) {
-            out.dirty = true;
-        }
-    } else {
-        ++nav_timer_;
-        if (nav_timer_ >= 0) {
-            nav_timer_ = -kRepeatIntervalFrames;
-            const std::size_t before = view_.focused_index;
-            move_focus(nav_dir_);
-            if (view_.focused_index != before) {
-                out.dirty = true;
-            }
-        }
-    }
-
-    // Controller face buttons: one press cannot both open and confirm a dialog.
-    if (view_.screen == PickerScreen::ConfirmDialog) {
-        if (a_down) {
-            begin_apply_for_dialog_target();
-            reset_inputs_on_transition(input);
-            out.dirty = true;
-            return out;
-        }
-        if (b_down) {
-            cancel_dialog();
-            reset_inputs_on_transition(input);
-            out.dirty = true;
-            return out;
-        }
-    } else if (view_.screen == PickerScreen::List) {
-        if (a_down) {
-            if (open_dialog_for_focused()) {
-                out.dirty = true;
-            }
-            reset_inputs_on_transition(input);
-            return out;
-        }
-    }
-
-    // Touch handling (release-to-tap within tap slop + vertical drag-scroll, explicit confirmation preserved).
-    if (!input.touch.active) {
-        touch_suppressed_ = false;
-        if (touch_in_progress_) {
-            touch_in_progress_ = false;
-            if (touch_is_tap_) {
-                const int tap_x = touch_start_x_;
-                const int tap_y = touch_start_y_;
-                if (view_.layout.exit_button.contains(tap_x, tap_y) &&
-                    (view_.screen == PickerScreen::List ||
-                     view_.screen == PickerScreen::Result ||
-                     view_.screen == PickerScreen::Error)) {
-                    out.exit_requested = true;
-                    return out;
-                }
-                if (view_.screen == PickerScreen::Result) {
-                    if (view_.layout.result_continue_button.contains(tap_x, tap_y)) {
-                        dismiss_result(input);
-                        out.dirty = true;
-                    }
-                } else if (view_.screen == PickerScreen::ConfirmDialog) {
-                    if (view_.layout.dialog_confirm_button.contains(tap_x, tap_y)) {
-                        begin_apply_for_dialog_target();
-                        reset_inputs_on_transition(input);
-                        out.dirty = true;
-                    } else if (view_.layout.dialog_cancel_button.contains(tap_x, tap_y) ||
-                               !view_.layout.dialog_box.contains(tap_x, tap_y)) {
-                        cancel_dialog();
-                        out.dirty = true;
-                    }
-                } else if (view_.screen == PickerScreen::List) {
-                    const auto hit_row = hit_test_row(view_.layout, tap_x, tap_y);
-                    if (hit_row.has_value() && *hit_row < view_.entries.size()) {
-                        if (*hit_row != view_.focused_index) {
-                            view_.focused_index = *hit_row;
-                            clear_transient_banner();
-                            ensure_focused_visible();
-                            out.dirty = true;
-                        } else if (open_dialog_for_focused()) {
-                            out.dirty = true;
-                        }
-                    } else if (view_.layout.select_button.contains(tap_x, tap_y)) {
-                        if (open_dialog_for_focused()) {
-                            out.dirty = true;
-                        }
-                    }
-                }
-            }
-        }
-    } else if (!touch_suppressed_) {
-        if (!touch_in_progress_) {
-            touch_in_progress_ = true;
-            touch_is_tap_ = true;
-            touch_started_in_list_ =
-                (view_.screen == PickerScreen::List) &&
-                view_.layout.list_area.contains(input.touch.x, input.touch.y);
-            touch_start_x_ = input.touch.x;
-            touch_start_y_ = input.touch.y;
-            touch_last_x_ = input.touch.x;
-            touch_last_y_ = input.touch.y;
-            touch_drag_start_scroll_ = view_.scroll_offset;
-        } else {
-            touch_last_x_ = input.touch.x;
-            touch_last_y_ = input.touch.y;
-            if (std::abs(touch_last_x_ - touch_start_x_) > view_.layout.tap_slop ||
-                std::abs(touch_last_y_ - touch_start_y_) > view_.layout.tap_slop) {
-                touch_is_tap_ = false;
-            }
-            if (!touch_is_tap_ && touch_started_in_list_ &&
-                view_.entries.size() > view_.layout.visible_rows &&
-                view_.layout.row_pitch > 0) {
-                const int dy = touch_start_y_ - touch_last_y_;
-                const int row_delta = dy / view_.layout.row_pitch;
-                const std::ptrdiff_t max_scroll = static_cast<std::ptrdiff_t>(
-                    view_.entries.size() - view_.layout.visible_rows);
-                const std::ptrdiff_t raw_target =
-                    static_cast<std::ptrdiff_t>(touch_drag_start_scroll_) + row_delta;
-                const std::size_t clamped = static_cast<std::size_t>(
-                    std::clamp<std::ptrdiff_t>(raw_target, 0, max_scroll));
-                if (clamped != view_.scroll_offset) {
-                    view_.scroll_offset = clamped;
-                    refresh_layout();
-                    out.dirty = true;
-                }
-            }
-        }
+    const TouchEvent touch_event = touch_input_.process(
+        input.touch, view_.layout, view_.entries.size(), view_.screen == PickerScreen::List);
+    if (touch_event.kind == TouchEventKind::Tap) {
+        handle_touch_tap(input, touch_event.x, touch_event.y, out);
+    } else if (touch_event.kind == TouchEventKind::Scroll &&
+               touch_event.scroll_offset != view_.scroll_offset) {
+        view_.scroll_offset = touch_event.scroll_offset;
+        refresh_layout();
+        out.dirty = true;
     }
 
     return out;
