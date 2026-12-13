@@ -28,10 +28,12 @@ using kailocale::segment_text_runs;
 struct FakeFaceSet {
     bool standard_has_thai = false;
     bool pl_available = true;
+    mutable std::size_t calls = 0;
 };
 
 bool fake_has_glyph(void* ctx, FontSlot slot, std::uint32_t cp) {
     const auto* fs = static_cast<const FakeFaceSet*>(ctx);
+    ++fs->calls;
     const bool is_thai = (cp >= 0x0E00u && cp <= 0x0E7Fu);
     const bool is_hangul = (cp >= 0xAC00u && cp <= 0xD7AFu);
     const bool is_cjk = (cp >= 0x4E00u && cp <= 0x9FFFu) || (cp >= 0x3040u && cp <= 0x30FFu);
@@ -71,6 +73,80 @@ void test_utf8_decoding_handles_multibyte_and_malformed_inputs() {
     const std::vector<std::uint32_t> bad = decode_utf8("\xFF\xE0\xB8" "A");
     CHECK(!bad.empty());
     CHECK(bad.back() == static_cast<std::uint32_t>('A'));
+}
+
+void test_utf8_rejects_overlong_surrogates_and_out_of_range_scalars() {
+    const std::uint32_t replacement = 0xFFFDu;
+
+    const auto overlong_two = decode_utf8("\xC0\xAF");
+    CHECK((overlong_two == std::vector<std::uint32_t>{replacement, replacement}));
+
+    const auto overlong_three = decode_utf8("\xE0\x80\xAF");
+    CHECK((overlong_three == std::vector<std::uint32_t>{replacement, replacement, replacement}));
+
+    const auto surrogate = decode_utf8("\xED\xA0\x80");
+    CHECK((surrogate == std::vector<std::uint32_t>{replacement, replacement, replacement}));
+
+    const auto maximum = decode_utf8("\xF4\x8F\xBF\xBF");
+    CHECK((maximum == std::vector<std::uint32_t>{0x10FFFFu}));
+
+    const auto out_of_range = decode_utf8("\xF4\x90\x80\x80");
+    CHECK((out_of_range == std::vector<std::uint32_t>{replacement, replacement, replacement, replacement}));
+}
+
+void test_combining_marks_follow_their_base_run() {
+    FakeFaceSet faces;
+    faces.standard_has_thai = false;
+    faces.pl_available = true;
+
+    const auto latin = segment_text_runs(
+        "e\xCC\x80\xCD\xAF" "e\xCC\x81",
+        ScriptPreference::Default,
+        fake_has_glyph,
+        &faces);
+    CHECK(latin.size() == 1);
+    CHECK(latin[0].slot == FontSlot::Standard);
+    CHECK((latin[0].codepoints == std::vector<std::uint32_t>{'e', 0x0300u, 0x036Fu, 'e', 0x0301u}));
+
+    const auto thai = segment_text_runs(
+        "\xE0\xB8\x97\xE0\xB8\xB1\xE0\xB8\xBA\xE0\xB9\x87\xE0\xB9\x8E",
+        ScriptPreference::Thai,
+        fake_has_glyph,
+        &faces);
+    CHECK(thai.size() == 1);
+    CHECK(thai[0].slot == FontSlot::FallbackThai);
+    CHECK((thai[0].codepoints == std::vector<std::uint32_t>{0x0E17u, 0x0E31u, 0x0E3Au, 0x0E47u, 0x0E4Eu}));
+}
+
+void test_multi_script_transitions_and_ascii_glyph_cache() {
+    FakeFaceSet faces;
+    faces.standard_has_thai = false;
+    faces.pl_available = true;
+
+    const auto mixed = segment_text_runs(
+        "\xE0\xB8\x97\xE4\xB8\xAD\xED\x95\x9C",
+        ScriptPreference::SimplifiedChinese,
+        fake_has_glyph,
+        &faces);
+    CHECK(mixed.size() == 3);
+    CHECK(mixed[0].slot == FontSlot::FallbackThai);
+    CHECK(mixed[1].slot == FontSlot::ChineseSimplified);
+    CHECK(mixed[2].slot == FontSlot::Korean);
+    CHECK((mixed[0].codepoints == std::vector<std::uint32_t>{0x0E17u}));
+    CHECK((mixed[1].codepoints == std::vector<std::uint32_t>{0x4E2Du}));
+    CHECK((mixed[2].codepoints == std::vector<std::uint32_t>{0xD55Cu}));
+
+    FakeFaceSet ascii_faces;
+    ascii_faces.pl_available = true;
+    const auto ascii = segment_text_runs(
+        "aaaaaaaaaaaaaaaa",
+        ScriptPreference::Default,
+        fake_has_glyph,
+        &ascii_faces);
+    CHECK(ascii.size() == 1);
+    CHECK(ascii[0].slot == FontSlot::Standard);
+    CHECK(ascii[0].codepoints.size() == 16);
+    CHECK(ascii_faces.calls == 1);
 }
 
 void test_run_segmentation_selects_script_faces_and_falls_back_for_thai() {
@@ -141,6 +217,9 @@ int main() {
     };
     const TestCase cases[] = {
         {"utf8_decoding_handles_multibyte_and_malformed_inputs", test_utf8_decoding_handles_multibyte_and_malformed_inputs},
+        {"utf8_rejects_overlong_surrogates_and_out_of_range_scalars", test_utf8_rejects_overlong_surrogates_and_out_of_range_scalars},
+        {"combining_marks_follow_their_base_run", test_combining_marks_follow_their_base_run},
+        {"multi_script_transitions_and_ascii_glyph_cache", test_multi_script_transitions_and_ascii_glyph_cache},
         {"run_segmentation_selects_script_faces_and_falls_back_for_thai", test_run_segmentation_selects_script_faces_and_falls_back_for_thai},
     };
 
