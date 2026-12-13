@@ -165,6 +165,32 @@ void test_catalog_deduplicates_filters_invalid_and_marks_active() {
     CHECK(cat.entries[3].tag == "th");
 }
 
+void test_catalog_dedup_preserves_first_seen_order_and_rejects_embedded_nul() {
+    FakeLanguageService service;
+    service.current_result = {ServiceResult::success(), pack_language_code("de")};
+    service.available_result = {
+        ServiceResult::success(),
+        {
+            pack_language_code("ja"),
+            pack_language_code("en-US"),
+            pack_language_code("fr"),
+            pack_language_code("ja"),
+            0x0000000000420061ULL,
+            pack_language_code("en-US"),
+            pack_language_code("de"),
+        },
+    };
+
+    const CatalogBuildResult cat = build_language_catalog(service);
+    CHECK(!cat.has_error);
+    CHECK(cat.entries.size() == 4);
+    CHECK(cat.entries[0].tag == "ja");
+    CHECK(cat.entries[1].tag == "en-US");
+    CHECK(cat.entries[2].tag == "fr");
+    CHECK(cat.entries[3].tag == "de");
+    CHECK(cat.entries[3].is_active);
+}
+
 void test_active_language_absent_from_supported_list_sets_notice_safely() {
     FakeLanguageService service;
     service.current_result = {ServiceResult::success(), pack_language_code("ja")};
@@ -246,6 +272,7 @@ int main() {
         {"bcp47_u64_pack_and_unpack", test_bcp47_u64_pack_and_unpack},
         {"known_horizon_autonyms_and_regional_differentiation", test_known_horizon_autonyms_and_regional_differentiation},
         {"catalog_deduplicates_filters_invalid_and_marks_active", test_catalog_deduplicates_filters_invalid_and_marks_active},
+        {"catalog_dedup_preserves_first_seen_order_and_rejects_embedded_nul", test_catalog_dedup_preserves_first_seen_order_and_rejects_embedded_nul},
         {"active_language_absent_from_supported_list_sets_notice_safely", test_active_language_absent_from_supported_list_sets_notice_safely},
         {"service_failure_and_empty_available_list_produce_error_state", test_service_failure_and_empty_available_list_produce_error_state},
         {"legacy_compat_tags_excluded_from_selectable_entries", test_legacy_compat_tags_excluded_from_selectable_entries},

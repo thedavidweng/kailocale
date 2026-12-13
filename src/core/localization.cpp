@@ -1,46 +1,92 @@
 #include "kailocale/localization.hpp"
 
+#include <array>
+#include <optional>
+
 #include "kailocale/language_catalog.hpp"
 
 namespace kailocale {
 
 UiLanguage ui_language_from_code(LanguageCode code) {
-    struct UiMapping {
-        LanguageCode code;
-        UiLanguage ui;
-    };
-    static constexpr UiMapping kMappings[] = {
-        {pack_language_code("zh-Hans"), UiLanguage::ZhHans},
-        {pack_language_code("zh-CN"), UiLanguage::ZhHans},
-        {pack_language_code("zh-Hant"), UiLanguage::ZhHant},
-        {pack_language_code("zh-TW"), UiLanguage::ZhHant},
-        {pack_language_code("ja"), UiLanguage::Ja},
-        {pack_language_code("ko"), UiLanguage::Ko},
-        {pack_language_code("fr"), UiLanguage::Fr},
-        {pack_language_code("fr-CA"), UiLanguage::Fr},
-        {pack_language_code("de"), UiLanguage::De},
-        {pack_language_code("it"), UiLanguage::It},
-        {pack_language_code("es"), UiLanguage::Es},
-        {pack_language_code("es-419"), UiLanguage::Es},
-        {pack_language_code("nl"), UiLanguage::Nl},
-        {pack_language_code("pt"), UiLanguage::Pt},
-        {pack_language_code("pt-BR"), UiLanguage::Pt},
-        {pack_language_code("ru"), UiLanguage::Ru},
-        {pack_language_code("pl"), UiLanguage::Pl},
-        {pack_language_code("th"), UiLanguage::Th},
-        {pack_language_code("en-US"), UiLanguage::En},
-        {pack_language_code("en-GB"), UiLanguage::En},
-    };
-    for (const auto& entry : kMappings) {
-        if (entry.code == code) {
-            return entry.ui;
-        }
+    switch (code) {
+    case pack_language_code("zh-Hans"):
+    case pack_language_code("zh-CN"):
+        return UiLanguage::ZhHans;
+    case pack_language_code("zh-Hant"):
+    case pack_language_code("zh-TW"):
+        return UiLanguage::ZhHant;
+    case pack_language_code("ja"):
+        return UiLanguage::Ja;
+    case pack_language_code("ko"):
+        return UiLanguage::Ko;
+    case pack_language_code("fr"):
+    case pack_language_code("fr-CA"):
+        return UiLanguage::Fr;
+    case pack_language_code("de"):
+        return UiLanguage::De;
+    case pack_language_code("it"):
+        return UiLanguage::It;
+    case pack_language_code("es"):
+    case pack_language_code("es-419"):
+        return UiLanguage::Es;
+    case pack_language_code("nl"):
+        return UiLanguage::Nl;
+    case pack_language_code("pt"):
+    case pack_language_code("pt-BR"):
+        return UiLanguage::Pt;
+    case pack_language_code("ru"):
+        return UiLanguage::Ru;
+    case pack_language_code("pl"):
+        return UiLanguage::Pl;
+    case pack_language_code("th"):
+        return UiLanguage::Th;
+    case pack_language_code("en-US"):
+    case pack_language_code("en-GB"):
+    default:
+        return UiLanguage::En;
     }
-    return UiLanguage::En;
 }
 
-const LocalizedStrings& localized_strings(UiLanguage lang) {
-    static const LocalizedStrings kEn{
+namespace {
+
+struct RawLocalizedStrings {
+    UiLanguage ui_language;
+    const char* subtitle;
+    const char* apply_note;
+    const char* current_label;
+    const char* supported_header;
+    const char* unsupported_active_warning;
+    const char* already_active_notice;
+    const char* confirm_title;
+    const char* confirm_current_label;
+    const char* confirm_target_label;
+    const char* confirm_notice;
+    const char* confirm_button;
+    const char* cancel_button;
+    const char* applying_title;
+    const char* applying_detail;
+    const char* result_verified_title;
+    const char* result_rejected_title;
+    const char* result_rejected_detail;
+    const char* result_mismatch_title;
+    const char* result_mismatch_detail;
+    const char* result_expected_label;
+    const char* result_actual_label;
+    const char* result_readback_failed_title;
+    const char* result_readback_failed_detail;
+    const char* result_reopen_apps_note;
+    const char* result_reboot_note;
+    const char* result_continue_button;
+    const char* service_error_title;
+    const char* service_error_detail;
+    const char* stage_label;
+    const char* result_label;
+    const char* hint_select;
+    const char* hint_exit;
+};
+
+static constexpr std::array<RawLocalizedStrings, 14> kRawTables{{
+    {
         UiLanguage::En,
         "System Language",
         "Nothing changes until you confirm a language.",
@@ -74,9 +120,8 @@ const LocalizedStrings& localized_strings(UiLanguage lang) {
         "Result",
         "Select",
         "Exit",
-    };
-
-    static const LocalizedStrings kZhHans{
+    },
+    {
         UiLanguage::ZhHans,
         "系统语言",
         "确认之前不会更改任何设置。",
@@ -110,9 +155,8 @@ const LocalizedStrings& localized_strings(UiLanguage lang) {
         "结果码",
         "选择",
         "退出",
-    };
-
-    static const LocalizedStrings kZhHant{
+    },
+    {
         UiLanguage::ZhHant,
         "系統語言",
         "確認之前不會變更任何設定。",
@@ -146,9 +190,8 @@ const LocalizedStrings& localized_strings(UiLanguage lang) {
         "結果碼",
         "選擇",
         "離開",
-    };
-
-    static const LocalizedStrings kJa{
+    },
+    {
         UiLanguage::Ja,
         "システム言語",
         "言語を決定するまで設定は変更されません。",
@@ -182,9 +225,8 @@ const LocalizedStrings& localized_strings(UiLanguage lang) {
         "結果",
         "選択",
         "終了",
-    };
-
-    static const LocalizedStrings kKo{
+    },
+    {
         UiLanguage::Ko,
         "시스템 언어",
         "언어를 확정하기 전까지 설정은 변경되지 않습니다.",
@@ -218,9 +260,8 @@ const LocalizedStrings& localized_strings(UiLanguage lang) {
         "결과",
         "선택",
         "종료",
-    };
-
-    static const LocalizedStrings kFr{
+    },
+    {
         UiLanguage::Fr,
         "Langue de la console",
         "Rien ne change tant que vous ne confirmez pas.",
@@ -254,9 +295,8 @@ const LocalizedStrings& localized_strings(UiLanguage lang) {
         "Résultat",
         "Choisir",
         "Quitter",
-    };
-
-    static const LocalizedStrings kDe{
+    },
+    {
         UiLanguage::De,
         "Systemsprache",
         "Nichts wird geändert, bis Sie eine Sprache bestätigen.",
@@ -290,9 +330,8 @@ const LocalizedStrings& localized_strings(UiLanguage lang) {
         "Ergebnis",
         "Wählen",
         "Beenden",
-    };
-
-    static const LocalizedStrings kIt{
+    },
+    {
         UiLanguage::It,
         "Lingua di sistema",
         "Nulla cambia finché non confermi una lingua.",
@@ -326,9 +365,8 @@ const LocalizedStrings& localized_strings(UiLanguage lang) {
         "Risultato",
         "Seleziona",
         "Esci",
-    };
-
-    static const LocalizedStrings kEs{
+    },
+    {
         UiLanguage::Es,
         "Idioma del sistema",
         "Nada cambia hasta que confirmes un idioma.",
@@ -362,9 +400,8 @@ const LocalizedStrings& localized_strings(UiLanguage lang) {
         "Resultado",
         "Elegir",
         "Salir",
-    };
-
-    static const LocalizedStrings kNl{
+    },
+    {
         UiLanguage::Nl,
         "Systeemtaal",
         "Er verandert niets totdat je een taal bevestigt.",
@@ -398,9 +435,8 @@ const LocalizedStrings& localized_strings(UiLanguage lang) {
         "Resultaat",
         "Kiezen",
         "Sluiten",
-    };
-
-    static const LocalizedStrings kPt{
+    },
+    {
         UiLanguage::Pt,
         "Idioma do sistema",
         "Nada muda até você confirmar um idioma.",
@@ -434,9 +470,8 @@ const LocalizedStrings& localized_strings(UiLanguage lang) {
         "Resultado",
         "Selecionar",
         "Sair",
-    };
-
-    static const LocalizedStrings kRu{
+    },
+    {
         UiLanguage::Ru,
         "Язык системы",
         "Ничего не изменится, пока вы не подтвердите язык.",
@@ -470,9 +505,8 @@ const LocalizedStrings& localized_strings(UiLanguage lang) {
         "Код",
         "Выбрать",
         "Выход",
-    };
-
-    static const LocalizedStrings kPl{
+    },
+    {
         UiLanguage::Pl,
         "Język systemu",
         "Nic się nie zmieni, dopóki nie potwierdzisz języka.",
@@ -506,9 +540,8 @@ const LocalizedStrings& localized_strings(UiLanguage lang) {
         "Wynik",
         "Wybierz",
         "Wyjdź",
-    };
-
-    static const LocalizedStrings kTh{
+    },
+    {
         UiLanguage::Th,
         "ภาษาของระบบ",
         "ระบบจะยังไม่เปลี่ยนแปลงจนกว่าคุณจะยืนยันภาษา",
@@ -542,39 +575,60 @@ const LocalizedStrings& localized_strings(UiLanguage lang) {
         "ผลลัพธ์",
         "เลือก",
         "ออก",
-    };
+    },
+}};
 
-    switch (lang) {
-    case UiLanguage::ZhHans:
-        return kZhHans;
-    case UiLanguage::ZhHant:
-        return kZhHant;
-    case UiLanguage::Ja:
-        return kJa;
-    case UiLanguage::Ko:
-        return kKo;
-    case UiLanguage::Fr:
-        return kFr;
-    case UiLanguage::De:
-        return kDe;
-    case UiLanguage::It:
-        return kIt;
-    case UiLanguage::Es:
-        return kEs;
-    case UiLanguage::Nl:
-        return kNl;
-    case UiLanguage::Pt:
-        return kPt;
-    case UiLanguage::Ru:
-        return kRu;
-    case UiLanguage::Pl:
-        return kPl;
-    case UiLanguage::Th:
-        return kTh;
-    case UiLanguage::En:
-    default:
-        return kEn;
+LocalizedStrings materialize_strings(const RawLocalizedStrings& raw) {
+    return LocalizedStrings{
+        raw.ui_language,
+        raw.subtitle,
+        raw.apply_note,
+        raw.current_label,
+        raw.supported_header,
+        raw.unsupported_active_warning,
+        raw.already_active_notice,
+        raw.confirm_title,
+        raw.confirm_current_label,
+        raw.confirm_target_label,
+        raw.confirm_notice,
+        raw.confirm_button,
+        raw.cancel_button,
+        raw.applying_title,
+        raw.applying_detail,
+        raw.result_verified_title,
+        raw.result_rejected_title,
+        raw.result_rejected_detail,
+        raw.result_mismatch_title,
+        raw.result_mismatch_detail,
+        raw.result_expected_label,
+        raw.result_actual_label,
+        raw.result_readback_failed_title,
+        raw.result_readback_failed_detail,
+        raw.result_reopen_apps_note,
+        raw.result_reboot_note,
+        raw.result_continue_button,
+        raw.service_error_title,
+        raw.service_error_detail,
+        raw.stage_label,
+        raw.result_label,
+        raw.hint_select,
+        raw.hint_exit
+    };
+}
+
+} // namespace
+
+const LocalizedStrings& localized_strings(UiLanguage lang) {
+    static std::array<std::optional<LocalizedStrings>, 14> materialized;
+    std::size_t index = static_cast<std::size_t>(lang);
+    if (index >= materialized.size()) {
+        index = 0;
     }
+    auto& slot = materialized[index];
+    if (!slot.has_value()) {
+        slot.emplace(materialize_strings(kRawTables[index]));
+    }
+    return *slot;
 }
 
 } // namespace kailocale

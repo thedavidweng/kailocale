@@ -396,6 +396,39 @@ void test_shared_font_init_failure_still_renders_visible_error_and_exits_on_appl
     CHECK(fake.events == expected_events);
 }
 
+void test_picker_resize_failure_reports_stage_and_tears_down_in_reverse_order() {
+    FakePlatformServices fake;
+    FakeLanguageService lang;
+    fake.resize_result = ServiceResult::failure(0x9302);
+    InputSnapshot res_change;
+    res_change.resolution_changed = true;
+    fake.frames = {res_change};
+
+    kailocale::AppShell shell(fake, lang);
+    const ShellOutcome outcome = shell.run();
+
+    CHECK(outcome.reason == kailocale::ExitReason::InitFailed);
+    CHECK(outcome.failed_stage == "display_resize");
+    CHECK(outcome.error_code == 0x9302u);
+
+    const std::vector<std::string> expected_events = {
+        "init:exit_lock",
+        "init:display",
+        "init:input",
+        "init:set",
+        "init:setsys",
+        "init:shared_font",
+        "resize:display",
+        "exit:shared_font",
+        "exit:setsys",
+        "exit:set",
+        "exit:input",
+        "exit:display",
+        "exit:exit_lock",
+    };
+    CHECK(fake.events == expected_events);
+}
+
 void test_navigation_dialog_and_service_error_picker_flow_through_app_shell() {
     FakePlatformServices fake;
     FakeLanguageService lang;
@@ -533,6 +566,7 @@ int main() {
         {"input_init_failure_renders_error_and_unwinds_cleanly_on_applet_exit", test_input_init_failure_renders_error_and_unwinds_cleanly_on_applet_exit},
         {"applet_exit_request_closes_cleanly", test_applet_exit_request_closes_cleanly},
         {"shared_font_init_failure_still_renders_visible_error_and_exits_on_applet_close", test_shared_font_init_failure_still_renders_visible_error_and_exits_on_applet_close},
+        {"picker_resize_failure_reports_stage_and_tears_down_in_reverse_order", test_picker_resize_failure_reports_stage_and_tears_down_in_reverse_order},
         {"navigation_dialog_and_service_error_picker_flow_through_app_shell", test_navigation_dialog_and_service_error_picker_flow_through_app_shell},
         {"same_session_roundtrip_switch_and_rejected_apply_render_applying_before_ipc", test_same_session_roundtrip_switch_and_rejected_apply_render_applying_before_ipc},
     };
