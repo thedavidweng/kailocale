@@ -106,7 +106,6 @@ void test_localized_strings_cover_all_ui_languages_distinctly() {
         CHECK(!s.confirm_button.empty());
         CHECK(!s.cancel_button.empty());
         CHECK(!s.applying_title.empty());
-        CHECK(!s.applying_detail.empty());
         CHECK(!s.result_verified_title.empty());
         CHECK(!s.result_rejected_title.empty());
         CHECK(!s.result_rejected_detail.empty());

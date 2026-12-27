@@ -38,7 +38,6 @@ struct LocalizedStrings {
     std::string confirm_button;
     std::string cancel_button;
     std::string applying_title;
-    std::string applying_detail;
     std::string result_verified_title;
     std::string result_rejected_title;
     std::string result_rejected_detail;

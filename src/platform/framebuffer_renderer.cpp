@@ -628,8 +628,6 @@ void FramebufferRenderer::render_applying_dialog(const RenderSurface& surface,
         {DialogItem::Kind::Title, str.applying_title, nullptr, {}, 0, 0},
         {DialogItem::Kind::Gap, {}, nullptr, {}, 0, sc(16)},
         {DialogItem::Kind::Language, str.confirm_target_label, &view.apply_report.target_entry, {}, 0, 0},
-        {DialogItem::Kind::Gap, {}, nullptr, {}, 0, sc(12)},
-        {DialogItem::Kind::Note, str.applying_detail, nullptr, pal.text_secondary, 0, 0},
     };
     draw_dialog_content(surface, box, items, ui_pref, pal, pal.dialog_bg);
 }
